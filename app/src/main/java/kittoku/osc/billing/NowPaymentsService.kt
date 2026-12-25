@@ -55,11 +55,12 @@ object NowPaymentsService {
         apiKey: String? = null,
         bearerToken: String? = null,
         jsonBody: JSONObject? = null,
+        readTimeoutMs: Int = 15_000,
     ): JSONObject {
         val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 12_000
-            readTimeout = 15_000
+            readTimeout = readTimeoutMs
             setRequestProperty("Accept", "application/json")
             if (!apiKey.isNullOrBlank()) setRequestProperty("x-api-key", apiKey)
             if (!bearerToken.isNullOrBlank()) setRequestProperty("Authorization", "Bearer $bearerToken")
@@ -181,7 +182,10 @@ object NowPaymentsService {
                     GatewayConfigMode.NOT_CONFIGURED ->
                         throw IllegalStateException("Payment gateway not configured")
                     GatewayConfigMode.BACKEND_PRODUCTION -> {
-                        val json = openRequest("${backendBase()}/v1/quote?plan_id=${plan.id}&currency=$encoded")
+                        val json = openRequest(
+                            "${backendBase()}/v1/quote?plan_id=${plan.id}&currency=$encoded",
+                            readTimeoutMs = 10_000,
+                        )
                         val estObj = json.optJSONObject("estimate")
                         val minObj = json.optJSONObject("minAmount")
                         val estimated = estObj?.optDouble("estimated_amount")?.takeIf { !it.isNaN() }
@@ -196,12 +200,14 @@ object NowPaymentsService {
                             openRequest(
                                 "$DIRECT_API_BASE/estimate?amount=${plan.priceUsd}&currency_from=usd&currency_to=$encoded",
                                 apiKey = key,
+                                readTimeoutMs = 8_000,
                             )
                         }.getOrNull()
                         val minObj = runCatching {
                             openRequest(
-                                "$DIRECT_API_BASE/min-amount?currency_from=$encoded&fiat_equivalent=usd",
+                                "$DIRECT_API_BASE/min-amount?currency_from=$encoded&currency_to=$encoded&fiat_equivalent=usd",
                                 apiKey = key,
+                                readTimeoutMs = 8_000,
                             )
                         }.getOrNull()
                         val estimated = estObj?.optDouble("estimated_amount")?.takeIf { !it.isNaN() }

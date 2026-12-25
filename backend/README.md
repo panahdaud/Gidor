@@ -4,18 +4,24 @@ This Worker keeps your **NOWPayments API key**, **IPN Secret Key**, and **Fireba
 
 ## 1. Deploy to Cloudflare Workers
 
-```bash
-cd backend
-npm install -g wrangler
-wrangler login
-wrangler secret put NOWPAYMENTS_API_KEY
-wrangler secret put NOWPAYMENTS_IPN_SECRET
-wrangler secret put FIREBASE_WEB_API_KEY
-wrangler secret put FIREBASE_SERVICE_ACCOUNT
-wrangler deploy
+Add these **Secrets** (encrypted) in **Cloudflare Dashboard → Worker → Settings → Variables and Secrets** (or via `wrangler secret put <NAME>`):
+- `NOWPAYMENTS_API_KEY`
+- `NOWPAYMENTS_IPN_SECRET`
+- `FIREBASE_SERVICE_ACCOUNT` (JSON from Firebase Console → Project Settings → Service accounts → Generate new private key)
+
+Add these **Variables** (non-secret):
+- `FIREBASE_WEB_API_KEY`: `AIzaSyCfz55yw6p4K2IiKrpVdC1GpH-ZHf9cYIU`
+- `FIREBASE_PROJECT_ID`: `gen-lang-client-0875761337`
+- `FIRESTORE_DATABASE_ID`: `ai-studio-android-ossp-1efcbd36-73d6-4057-aba2-028adb5ac106`
+- `PUBLIC_WORKER_BASE_URL`: `https://billing.gidor.co`
+
+Deploy via Wrangler or paste `nowpayments-worker.js` directly in the Cloudflare editor, then visit:
+
+```
+https://billing.gidor.co/health
 ```
 
-Set `PUBLIC_WORKER_BASE_URL` in `wrangler.toml` to your deployed URL (for example `https://billing.gidor.co`).
+Every flag under `"configured"` should be `true` (only boolean flags are returned, never secret values).
 
 ## 2. Configure the Android App
 
@@ -25,7 +31,7 @@ In **AI Studio → Secrets** (or your CI build environment), set:
 GIDOR_BILLING_BASE_URL=https://billing.gidor.co
 ```
 
-Leave `NOWPAYMENTS_API_KEY` empty in production Android builds so no merchant keys ever ship inside the APK.
+Leave `NOWPAYMENTS_API_KEY` unset/empty in production Android builds so no merchant keys ever ship inside the APK.
 
 ## 3. Security Guarantees
 

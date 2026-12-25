@@ -5,13 +5,14 @@
  * verifies Firebase ID tokens on user endpoints, and validates HMAC-SHA512 IPN
  * webhook signatures before activating Pro subscriptions in Firestore.
  *
- * Required Worker Secrets (set via `wrangler secret put <NAME>`):
- *   - NOWPAYMENTS_API_KEY
- *   - NOWPAYMENTS_IPN_SECRET
- *   - FIREBASE_PROJECT_ID        (e.g. gen-lang-client-0875761337)
- *   - FIRESTORE_DATABASE_ID      (e.g. ai-studio-android-ossp-1efcbd36-73d6-4057-aba2-028adb5ac106)
- *   - FIREBASE_SERVICE_ACCOUNT   (JSON string of a Google Cloud service account with Firestore write access)
- *   - PUBLIC_WORKER_BASE_URL     (e.g. https://billing.gidor.co)
+ * Required Worker Secrets / Variables (Cloudflare Dashboard → Settings → Variables and Secrets):
+ *   - NOWPAYMENTS_API_KEY        (Secret)
+ *   - NOWPAYMENTS_IPN_SECRET     (Secret)
+ *   - FIREBASE_SERVICE_ACCOUNT   (Secret: JSON of a Google Cloud service account with Firestore write access)
+ *   - FIREBASE_WEB_API_KEY       (Variable: public Firebase Web API key from app/google-services.json)
+ *   - FIREBASE_PROJECT_ID        (Variable: gen-lang-client-0875761337)
+ *   - FIRESTORE_DATABASE_ID      (Variable: ai-studio-android-ossp-1efcbd36-73d6-4057-aba2-028adb5ac106)
+ *   - PUBLIC_WORKER_BASE_URL     (Variable: https://billing.gidor.co)
  */
 
 const NOWPAYMENTS_API = "https://api.nowpayments.io/v1";
@@ -93,6 +94,9 @@ async function verifyFirebaseIdToken(request, env) {
   if (!authHeader.startsWith("Bearer ")) return null;
   const idToken = authHeader.slice(7).trim();
   if (!idToken) return null;
+  if (!env.FIREBASE_WEB_API_KEY) {
+    throw new Error("FIREBASE_WEB_API_KEY is not configured on this Worker");
+  }
 
   // Verify via Google Identity Toolkit public accounts lookup (safe on Workers runtime)
   const res = await fetch(
@@ -101,6 +105,7 @@ async function verifyFirebaseIdToken(request, env) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ idToken }),
+      signal: AbortSignal.timeout(8000),
     }
   );
   if (!res.ok) return null;
@@ -221,12 +226,31 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
+    const workerBase = (env.PUBLIC_WORKER_BASE_URL || url.origin).replace(/\/+$/, "");
 
     try {
+      // Public: Health / configuration checklist (booleans only, never exposes secret values)
+      if (request.method === "GET" && (path === "/" || path === "/health")) {
+        return jsonResponse({
+          ok: true,
+          service: "gidor-billing",
+          configured: {
+            nowpaymentsApiKey: Boolean(env.NOWPAYMENTS_API_KEY),
+            nowpaymentsIpnSecret: Boolean(env.NOWPAYMENTS_IPN_SECRET),
+            firebaseWebApiKey: Boolean(env.FIREBASE_WEB_API_KEY),
+            firebaseServiceAccount: Boolean(env.FIREBASE_SERVICE_ACCOUNT),
+            firebaseProjectId: Boolean(env.FIREBASE_PROJECT_ID),
+            firestoreDatabaseId: Boolean(env.FIRESTORE_DATABASE_ID),
+            publicWorkerBaseUrl: Boolean(env.PUBLIC_WORKER_BASE_URL),
+          },
+        });
+      }
+
       // Public: Fetch all supported crypto currencies from NOWPayments
       if (request.method === "GET" && path === "/v1/currencies") {
         const res = await fetch(`${NOWPAYMENTS_API}/full-currencies`, {
           headers: { "x-api-key": env.NOWPAYMENTS_API_KEY },
+          signal: AbortSignal.timeout(8000),
         });
         const data = await res.json();
         return jsonResponse(data, res.status);
@@ -239,18 +263,26 @@ export default {
         const plan = PLANS[planId];
         if (!plan) return jsonResponse({ error: "Invalid plan_id" }, 400);
 
-        const [estRes, minRes] = await Promise.all([
+        const encodedCurrency = encodeURIComponent(payCurrency);
+        const [estSettled, minSettled] = await Promise.allSettled([
           fetch(
-            `${NOWPAYMENTS_API}/estimate?amount=${plan.priceUsd}&currency_from=usd&currency_to=${encodeURIComponent(payCurrency)}`,
-            { headers: { "x-api-key": env.NOWPAYMENTS_API_KEY } }
-          ),
+            `${NOWPAYMENTS_API}/estimate?amount=${plan.priceUsd}&currency_from=usd&currency_to=${encodedCurrency}`,
+            {
+              headers: { "x-api-key": env.NOWPAYMENTS_API_KEY },
+              signal: AbortSignal.timeout(5000),
+            }
+          ).then((r) => (r.ok ? r.json() : null)),
           fetch(
-            `${NOWPAYMENTS_API}/min-amount?currency_from=${encodeURIComponent(payCurrency)}&fiat_equivalent=usd`,
-            { headers: { "x-api-key": env.NOWPAYMENTS_API_KEY } }
-          ),
+            `${NOWPAYMENTS_API}/min-amount?currency_from=${encodedCurrency}&currency_to=${encodedCurrency}&fiat_equivalent=usd`,
+            {
+              headers: { "x-api-key": env.NOWPAYMENTS_API_KEY },
+              signal: AbortSignal.timeout(5000),
+            }
+          ).then((r) => (r.ok ? r.json() : null)),
         ]);
-        const estimate = estRes.ok ? await estRes.json() : null;
-        const minAmount = minRes.ok ? await minRes.json() : null;
+
+        const estimate = estSettled.status === "fulfilled" ? estSettled.value : null;
+        const minAmount = minSettled.status === "fulfilled" ? minSettled.value : null;
         return jsonResponse({ plan, estimate, minAmount });
       }
 
@@ -273,7 +305,7 @@ export default {
           price_currency: "usd",
           order_id: orderId,
           order_description: `${plan.title} - Unlimited Traffic (10 Devices)`,
-          ipn_callback_url: `${env.PUBLIC_WORKER_BASE_URL}/v1/ipn`,
+          ipn_callback_url: `${workerBase}/v1/ipn`,
           success_url: `https://gidor.co/payment-success`,
           cancel_url: `https://gidor.co/payment-cancelled`,
         };
@@ -315,7 +347,7 @@ export default {
             pay_currency: payCurrency,
             order_id: orderId,
             order_description: `${plan.title} - Unlimited Traffic (10 Devices)`,
-            ipn_callback_url: `${env.PUBLIC_WORKER_BASE_URL}/v1/ipn`,
+            ipn_callback_url: `${workerBase}/v1/ipn`,
           }),
         });
         const data = await res.json();

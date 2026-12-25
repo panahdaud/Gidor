@@ -98,7 +98,6 @@ import kittoku.osc.data.SpeedTestPhase
 import kittoku.osc.data.SpeedTestResult
 import kittoku.osc.ui.components.HairlineDivider
 import kittoku.osc.ui.components.MinimalCard
-import kittoku.osc.ui.components.MondiadHomeBanner
 import kittoku.osc.ui.components.SectionHeader
 import kittoku.osc.ui.components.StatusBadge
 import kittoku.osc.ui.state.ActivityEvent
@@ -365,8 +364,6 @@ fun HomeScreen(
 
             item { Spacer(Modifier.height(12.dp)) }
         }
-
-        MondiadHomeBanner()
     }
 }
 

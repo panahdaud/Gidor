@@ -2,6 +2,21 @@
 
 All notable changes to Open SSTP are documented in this file.
 
+## v1.10 (57)
+- Removed the Mondiad banner ad from the Connect screen, deleted `MondiadBanner.kt`, and removed the `com.mndiad:android-sdk` dependency (which also eliminates the emulator WebView/Chromium logs and renderer crash).
+
+## v1.9 (56)
+- Added `onRelease` cleanup for the Mondiad `BannerView` (`MondiadBanner.kt`) to clear callbacks and properly destroy embedded WebViews when leaving the Connect screen, reducing stale Chromium renderer process crashes.
+
+## v1.8 (55)
+- Removed `QUERY_ALL_PACKAGES` permission from `AndroidManifest.xml` to resolve the Android Lint error and rely on the existing `<queries>` launcher declaration.
+- Handled `NoCredentialException` cleanly in Google Sign-In (`GoogleAuthHelper.kt`) with a clear prompt when no Google account is present on the device.
+- Surfaced cryptocurrency loading errors inline on the Pro subscription screen so gateway failures are visible right away.
+
+## v1.7 (54)
+- Fixed NOWPayments minimum-amount quote lookup by passing the required `currency_to` parameter and tightening quote timeouts so coin estimates return promptly.
+- Added a safe `/health` configuration check endpoint and improved timeout/fallback handling in `/backend/nowpayments-worker.js`.
+
 ## v1.6 (53)
 - Added **Gidor Pro** subscription screen with hero banner, **3-Month ($0.99)** and **12-Month ($2.99)** plans, unlimited VPN traffic policy dialog (`?` icon), and up to **10 synced devices**.
 - Integrated **Firebase Firestore** (user accounts, orders, registered devices) with hardened security rules (`firestore.rules`) and **Google Sign-In** via Jetpack Credential Manager.

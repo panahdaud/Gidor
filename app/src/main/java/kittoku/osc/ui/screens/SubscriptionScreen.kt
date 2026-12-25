@@ -654,6 +654,21 @@ private fun SubscriptionSignedInContent(
                             }
                         }
 
+                        if (!checkoutState.currenciesError.isNullOrBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.errorContainer,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = checkoutState.currenciesError.orEmpty(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(10.dp),
+                                )
+                            }
+                        }
+
                         // Minimum amount warning if coin min exceeds plan price
                         val quote = checkoutState.quote
                         if (quote != null && !quote.eligibleForPlan && quote.minAmountUsd != null) {
