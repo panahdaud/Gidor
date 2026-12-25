@@ -1,0 +1,9 @@
+name = "gidor-nowpayments-billing"
+main = "nowpayments-worker.js"
+compatibility_date = "2026-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "gen-lang-client-0875761337"
+FIRESTORE_DATABASE_ID = "ai-studio-android-ossp-1efcbd36-73d6-4057-aba2-028adb5ac106"
+# Replace with your deployed Worker URL (e.g. https://billing.gidor.co)
+PUBLIC_WORKER_BASE_URL = "https://billing.gidor.co"

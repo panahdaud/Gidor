@@ -1,0 +1,71 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Authenticated user profile and server-managed Pro subscription entitlement.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID owning this account." },
+        "email": { "type": "string", "description": "User email address from Google Sign-In." },
+        "displayName": { "type": "string", "description": "Display name shown in account header." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "planId": { "type": "string", "enum": ["free", "pro_3m", "pro_12m"], "description": "Subscription tier (upgraded exclusively by verified server IPN webhook)." },
+        "subscriptionStatus": { "type": "string", "enum": ["inactive", "active", "expired"], "description": "Entitlement state (managed server-side)." },
+        "deviceLimit": { "type": "integer", "description": "Maximum allowed devices (10 on Pro plans)." },
+        "subscriptionExpiresAt": { "type": "string", "format": "date-time", "description": "Pro subscription expiration timestamp written by server IPN." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account creation timestamp written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "email", "displayName", "planId", "subscriptionStatus", "deviceLimit", "createdAt", "updatedAt"]
+    },
+    "UserDevice": {
+      "title": "Registered Device",
+      "description": "Device registered under a user's account (up to 10 devices allowed on Pro subscriptions).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "deviceName": { "type": "string", "description": "Friendly device name." },
+        "model": { "type": "string", "description": "Android manufacturer and model." },
+        "androidVersion": { "type": "string", "description": "Android OS release version." },
+        "lastActiveAt": { "type": "string", "format": "date-time", "description": "Last seen timestamp via FieldValue.serverTimestamp()." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "First registration timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "deviceName", "model", "androidVersion", "lastActiveAt", "createdAt"]
+    },
+    "PaymentOrder": {
+      "title": "NOWPayments Crypto Order",
+      "description": "Tracks crypto subscription invoice or direct payment created by the user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "orderId": { "type": "string", "description": "Unique order identifier matching NOWPayments order_id." },
+        "planId": { "type": "string", "enum": ["pro_3m", "pro_12m"], "description": "Purchased plan identifier." },
+        "priceAmount": { "type": "number", "description": "USD plan price (0.99 or 2.99)." },
+        "priceCurrency": { "type": "string", "description": "Base fiat currency (usd)." },
+        "payCurrency": { "type": "string", "description": "Selected cryptocurrency ticker." },
+        "payAmount": { "type": "number", "description": "Expected crypto amount." },
+        "paymentId": { "type": "string", "description": "Optional NOWPayments payment_id." },
+        "invoiceUrl": { "type": "string", "description": "Optional hosted NOWPayments invoice URL." },
+        "payAddress": { "type": "string", "description": "Optional direct crypto deposit address." },
+        "paymentStatus": { "type": "string", "enum": ["waiting", "confirming", "confirmed", "sending", "partially_paid", "finished", "failed", "refunded", "expired"], "description": "NOWPayments payment lifecycle status." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Order creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Order update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "orderId", "planId", "priceAmount", "priceCurrency", "payCurrency", "paymentStatus", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Per-user account and server-managed subscription entitlement document."
+    },
+    "/users/{userId}/devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/UserDevice" },
+      "description": "Registered devices associated with the user account (max 10 on Pro)."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/PaymentOrder" },
+      "description": "NOWPayments cryptocurrency subscription orders belonging to the user."
+    }
+  }
+}

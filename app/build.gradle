@@ -3,6 +3,8 @@ plugins {
     id 'kotlin-android'
     id 'org.jetbrains.kotlin.plugin.compose' version '2.2.10'
     id 'org.jetbrains.kotlin.plugin.serialization' version '2.4.10'
+    id 'com.google.gms.google-services'
+    id 'com.google.android.libraries.mapsplatform.secrets-gradle-plugin'
 }
 
 android {
@@ -14,8 +16,8 @@ android {
         applicationId "kittoku.osc"
         minSdk 23
         targetSdk 36
-        versionCode 51
-        versionName "1.4"
+        versionCode 53
+        versionName "1.6"
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
@@ -43,6 +45,12 @@ android {
     }
 }
 
+secrets {
+    propertiesFileName = '.env'
+    defaultPropertiesFileName = '.env.example'
+    ignoreList.add('sdk.*')
+}
+
 dependencies {
     implementation 'androidx.core:core-ktx:1.16.0'
     implementation 'androidx.appcompat:appcompat:1.7.1'
@@ -66,6 +74,18 @@ dependencies {
 
     // Mondiad Banner Ad SDK (explicitly requested by user; non-Creator-Program build)
     implementation 'com.mndiad:android-sdk:1.1.0'
+
+    // Firebase (Firestore & Google Sign-In Auth via Credential Manager)
+    implementation platform('com.google.firebase:firebase-bom:34.0.0')
+    implementation 'com.google.firebase:firebase-firestore'
+    implementation 'com.google.firebase:firebase-auth'
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
+
+    // Image loading for bundled generated banners
+    implementation 'io.coil-kt.coil3:coil-compose:3.1.0'
 
     testImplementation 'junit:junit:4.13.2'
     androidTestImplementation 'androidx.test.ext:junit:1.3.0'

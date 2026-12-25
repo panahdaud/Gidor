@@ -2,6 +2,17 @@
 
 All notable changes to Open SSTP are documented in this file.
 
+## v1.6 (53)
+- Added **Gidor Pro** subscription screen with hero banner, **3-Month ($0.99)** and **12-Month ($2.99)** plans, unlimited VPN traffic policy dialog (`?` icon), and up to **10 synced devices**.
+- Integrated **Firebase Firestore** (user accounts, orders, registered devices) with hardened security rules (`firestore.rules`) and **Google Sign-In** via Jetpack Credential Manager.
+- Integrated **NOWPayments** crypto gateway supporting all live cryptocurrencies, minimum-amount quotes, hosted invoices, direct deposit addresses, and live payment status polling.
+- Added production-ready **Cloudflare Worker backend** (`/backend/nowpayments-worker.js`) verifying HMAC-SHA512 IPN webhooks server-side so merchant keys never ship in the APK.
+
+## v1.5 (52)
+- Added Release APK build status badge for `panahdaud/Gidor` to `README.md`.
+- Rewrote `README.md` with full documentation of current features, architecture, automated GitHub Releases, and build instructions.
+- Replaced legacy images and screenshots with updated v1.5 app previews in `images/`.
+
 ## v1.4 (51)
 - Added a light/dark theme toggle on the Connect screen and a System/Light/Dark picker in Settings with synced system bars.
 - Added automatic fallback to the next available server when a connection attempt fails (up to 3 retries).

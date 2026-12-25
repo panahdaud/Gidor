@@ -1,0 +1,151 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 200 &&
+             data.displayName is string && data.displayName.size() <= 120 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 600)) &&
+             data.planId in ['free', 'pro_3m', 'pro_12m'] &&
+             data.subscriptionStatus in ['inactive', 'active', 'expired'] &&
+             data.deviceLimit is int && data.deviceLimit >= 0 && data.deviceLimit <= 10 &&
+             (!('subscriptionExpiresAt' in data) || data.subscriptionExpiresAt == null || data.subscriptionExpiresAt is timestamp) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDevice(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 100 &&
+             data.model is string && data.model.size() >= 1 && data.model.size() <= 120 &&
+             data.androidVersion is string && data.androidVersion.size() >= 1 && data.androidVersion.size() <= 32 &&
+             data.lastActiveAt is timestamp && data.lastActiveAt <= request.time &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidOrder(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+             data.orderId is string && data.orderId.size() >= 3 && data.orderId.size() <= 128 &&
+             data.planId in ['pro_3m', 'pro_12m'] &&
+             data.priceAmount is number && (
+               (data.planId == 'pro_3m' && data.priceAmount >= 0.99 && data.priceAmount <= 0.99) ||
+               (data.planId == 'pro_12m' && data.priceAmount >= 2.99 && data.priceAmount <= 2.99)
+             ) &&
+             data.priceCurrency == 'usd' &&
+             data.payCurrency is string && data.payCurrency.size() >= 2 && data.payCurrency.size() <= 24 &&
+             (!('payAmount' in data) || data.payAmount == null || (data.payAmount is number && data.payAmount >= 0)) &&
+             (!('paymentId' in data) || data.paymentId == null || (data.paymentId is string && data.paymentId.size() <= 128)) &&
+             (!('invoiceUrl' in data) || data.invoiceUrl == null || (data.invoiceUrl is string && data.invoiceUrl.size() <= 600)) &&
+             (!('payAddress' in data) || data.payAddress == null || (data.payAddress is string && data.payAddress.size() <= 256)) &&
+             data.paymentStatus in ['waiting', 'confirming', 'confirmed', 'sending', 'partially_paid', 'finished', 'failed', 'refunded', 'expired'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Per-user profile & entitlement document (PII strictly owner-only; subscription fields server-only!)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      // Clients may only initialize a free/inactive account; upgrades occur strictly via verified IPN server
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'email', 'displayName', 'planId', 'subscriptionStatus', 'deviceLimit', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'photoUrl', 'planId', 'subscriptionStatus', 'deviceLimit', 'createdAt', 'updatedAt']) &&
+                       incoming().planId == 'free' &&
+                       incoming().subscriptionStatus == 'inactive' &&
+                       incoming().deviceLimit == 0 &&
+                       isValidUserAccount(incoming());
+
+      // Action: Profile update only (planId, subscriptionStatus, deviceLimit, subscriptionExpiresAt remain immutable to clients)
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().planId == existing().planId &&
+                       incoming().subscriptionStatus == existing().subscriptionStatus &&
+                       incoming().deviceLimit == existing().deviceLimit &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoUrl', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Registered devices (up to 10 devices per Pro subscription)
+      match /devices/{deviceId} {
+        allow get: if isOwner(userId) && isValidId(deviceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         incoming().keys().hasAll(['userId', 'deviceName', 'model', 'androidVersion', 'lastActiveAt', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'deviceName', 'model', 'androidVersion', 'lastActiveAt', 'createdAt']) &&
+                         isValidDevice(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(deviceId) &&
+                         isValidDevice(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['deviceName', 'model', 'androidVersion', 'lastActiveAt']);
+
+        allow delete: if isOwner(userId) && isValidId(deviceId);
+      }
+
+      // Crypto payment orders (clients can create pending orders & read; cannot forge 'finished' status!)
+      match /orders/{orderId} {
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         incoming().keys().hasAll(['userId', 'orderId', 'planId', 'priceAmount', 'priceCurrency', 'payCurrency', 'paymentStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'orderId', 'planId', 'priceAmount', 'priceCurrency', 'payCurrency', 'payAmount', 'paymentId', 'invoiceUrl', 'payAddress', 'paymentStatus', 'createdAt', 'updatedAt']) &&
+                         incoming().orderId == orderId &&
+                         incoming().paymentStatus == 'waiting' &&
+                         isValidOrder(incoming(), userId);
+
+        // Allow client to attach checkout metadata or cancel/expire — never mark 'finished' or 'confirmed'
+        allow update: if isOwner(userId) &&
+                         isValidId(orderId) &&
+                         isValidOrder(incoming(), userId) &&
+                         !(existing().paymentStatus in ['finished', 'refunded']) &&
+                         incoming().userId == existing().userId &&
+                         incoming().orderId == existing().orderId &&
+                         incoming().planId == existing().planId &&
+                         incoming().priceAmount == existing().priceAmount &&
+                         incoming().priceCurrency == existing().priceCurrency &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().paymentStatus in ['waiting', 'expired', 'failed'] &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['payCurrency', 'payAmount', 'paymentId', 'invoiceUrl', 'payAddress', 'paymentStatus', 'updatedAt']);
+
+        allow delete: if false;
+      }
+    }
+  }
+}

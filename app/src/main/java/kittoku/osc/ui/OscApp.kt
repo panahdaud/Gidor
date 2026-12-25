@@ -28,9 +28,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -72,6 +74,7 @@ import kittoku.osc.ui.screens.MenuInfoScreen
 import kittoku.osc.ui.screens.MenuPage
 import kittoku.osc.ui.screens.ServersScreen
 import kittoku.osc.ui.screens.SettingsScreen
+import kittoku.osc.ui.screens.SubscriptionScreen
 import kittoku.osc.ui.state.OscViewModel
 import kotlinx.coroutines.launch
 
@@ -83,6 +86,7 @@ enum class OscTab(
 ) {
     CONNECT("Connect", Icons.Rounded.Shield, Icons.Outlined.Shield, "nav_connect"),
     SERVERS("Servers", Icons.Rounded.Public, Icons.Outlined.Public, "nav_servers"),
+    PRO("Pro", Icons.Rounded.WorkspacePremium, Icons.Outlined.WorkspacePremium, "nav_pro"),
     SETTINGS("Settings", Icons.Rounded.Tune, Icons.Outlined.Tune, "nav_settings"),
 }
 
@@ -189,6 +193,45 @@ fun OscApp(
                     Spacer(Modifier.height(8.dp))
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Spacer(Modifier.height(8.dp))
+
+                    // Highlighted Pro Subscription entry
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.secondaryContainer)
+                            .clickable {
+                                activeMenuPage = null
+                                showAppPicker = false
+                                currentTab = OscTab.PRO
+                                scope.launch { drawerState.close() }
+                            }
+                            .padding(horizontal = 12.dp, vertical = 12.dp)
+                            .testTag("drawer_item_pro_subscription"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WorkspacePremium,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.secondary,
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Gidor Pro",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                            Text(
+                                text = "Unlimited · 10 devices · Crypto",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
 
                     val grouped = MenuPage.entries.groupBy { it.group }
                     grouped.forEach { (groupTitle, pages) ->
@@ -401,6 +444,7 @@ fun OscApp(
                                     onRandomJpKr = handleRandomJpKr,
                                     onRefresh = { viewModel.refreshServers(applyDefaultIfEmpty = true) },
                                 )
+                                target == OscTab.PRO.name -> SubscriptionScreen()
                                 target == OscTab.SETTINGS.name -> SettingsScreen(
                                     state = state,
                                     supportedSslProtocols = viewModel.supportedSslProtocols,
