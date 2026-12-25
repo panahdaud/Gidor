@@ -1,6 +1,7 @@
 package kittoku.osc.data
 
 import androidx.compose.runtime.Immutable
+import kittoku.osc.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -10,7 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.max
 
-internal const val APP_DISPLAY_VERSION = "1.3"
+internal val APP_DISPLAY_VERSION: String = BuildConfig.VERSION_NAME
 internal const val CONTACT_WEBSITE = "https://gidor.co"
 internal const val CONTACT_EMAIL = "info@gidor.co"
 

@@ -38,8 +38,11 @@ import kittoku.osc.preference.serializeProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -48,6 +51,15 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import javax.net.ssl.SSLContext
+
+private const val PREF_APP_THEME_MODE = "app_theme_mode"
+private const val MAX_AUTO_FALLBACK_ATTEMPTS = 3
+
+data class AutoFallbackEvent(
+    val server: VpnServer,
+    val attempt: Int,
+    val maxAttempts: Int,
+)
 
 class OscViewModel(application: Application) : AndroidViewModel(application) {
     internal val prefs: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(application)
@@ -67,6 +79,8 @@ class OscViewModel(application: Application) : AndroidViewModel(application) {
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
     private var lastObservedConnState: ConnectionState = ConnectionState.DISCONNECTED
+    private var autoFallbackArmed: Boolean = false
+    private var autoFallbackAttempts: Int = 0
     private var speedTestJob: Job? = null
     private var publicIpJob: Job? = null
     private var trafficJob: Job? = null
@@ -76,6 +90,9 @@ class OscViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(readState())
     val uiState: StateFlow<OscUiState> = _uiState.asStateFlow()
+
+    private val _autoFallbackEvents = MutableSharedFlow<AutoFallbackEvent>(extraBufferCapacity = 4)
+    val autoFallbackEvents: SharedFlow<AutoFallbackEvent> = _autoFallbackEvents.asSharedFlow()
 
     private val _installedApps = MutableStateFlow<List<InstalledAppItem>>(emptyList())
     val installedApps: StateFlow<List<InstalledAppItem>> = _installedApps.asStateFlow()
@@ -132,6 +149,8 @@ class OscViewModel(application: Application) : AndroidViewModel(application) {
                 logActivity("Connecting", "Negotiating SSTP tunnel to $serverLabel", ActivityLevel.INFO)
             }
             ConnectionState.CONNECTED -> {
+                autoFallbackArmed = false
+                autoFallbackAttempts = 0
                 logActivity("Connected", "Tunnel established with $serverLabel", ActivityLevel.SUCCESS)
                 resolvePublicIp()
             }
@@ -139,11 +158,53 @@ class OscViewModel(application: Application) : AndroidViewModel(application) {
                 publicVpnIp = null
                 isResolvingPublicIp = false
                 publicIpJob?.cancel()
+                if (previous == ConnectionState.CONNECTING && autoFallbackArmed) {
+                    if (cachedServers.size > 1 && autoFallbackAttempts < MAX_AUTO_FALLBACK_ATTEMPTS) {
+                        autoFallbackAttempts += 1
+                        val attempt = autoFallbackAttempts
+                        val next = selectNextServer(logTitle = "Auto-fallback ($attempt/$MAX_AUTO_FALLBACK_ATTEMPTS)")
+                        if (next != null) {
+                            _autoFallbackEvents.tryEmit(
+                                AutoFallbackEvent(
+                                    server = next,
+                                    attempt = attempt,
+                                    maxAttempts = MAX_AUTO_FALLBACK_ATTEMPTS,
+                                )
+                            )
+                            return
+                        }
+                    } else {
+                        autoFallbackArmed = false
+                        autoFallbackAttempts = 0
+                        logActivity("Auto-fallback stopped", "Max retry attempts reached", ActivityLevel.ERROR)
+                        return
+                    }
+                }
                 if (previous != ConnectionState.DISCONNECTED) {
                     logActivity("Disconnected", "VPN tunnel closed", ActivityLevel.WARNING)
                 }
             }
         }
+    }
+
+    fun notifyUserConnectStarted() {
+        autoFallbackArmed = true
+        autoFallbackAttempts = 0
+    }
+
+    fun notifyUserDisconnected() {
+        autoFallbackArmed = false
+        autoFallbackAttempts = 0
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        prefs.edit().putString(PREF_APP_THEME_MODE, mode.prefValue).apply()
+        _uiState.value = readState()
+    }
+
+    fun toggleDarkLightTheme(currentlyDark: Boolean) {
+        val next = if (currentlyDark) AppThemeMode.LIGHT else AppThemeMode.DARK
+        setThemeMode(next)
     }
 
     private fun startTrafficMonitor() {
@@ -343,6 +404,7 @@ class OscViewModel(application: Application) : AndroidViewModel(application) {
             speedTest = speedTestResult,
             activityLog = activityEvents,
             updateCheckStatus = updateCheckStatus,
+            themeMode = AppThemeMode.fromPref(prefs.getString(PREF_APP_THEME_MODE, null)),
         )
     }
 
@@ -433,7 +495,7 @@ class OscViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * Cycles to the next available server in the directory (wrapping around).
      */
-    fun selectNextServer(): VpnServer? {
+    fun selectNextServer(logTitle: String = "Trying next server"): VpnServer? {
         if (cachedServers.isEmpty()) return null
         val currentId = "${_uiState.value.hostname}:${_uiState.value.sslPort}"
         val currentIndex = cachedServers.indexOfFirst { it.id == currentId }
@@ -441,7 +503,7 @@ class OscViewModel(application: Application) : AndroidViewModel(application) {
         val next = cachedServers[nextIndex]
         publicVpnIp = null
         applyServerCredentials(next)
-        logActivity("Trying next server", "${next.flag} ${next.displayCountry}", ActivityLevel.INFO)
+        logActivity(logTitle, "${next.flag} ${next.displayCountry}", ActivityLevel.INFO)
         _uiState.value = readState()
         return next
     }
@@ -519,8 +581,19 @@ class OscViewModel(application: Application) : AndroidViewModel(application) {
     fun exportProfileJson(): String = serializeProfile(prefs)
 
     fun resetToDefaults() {
+        autoFallbackArmed = false
+        autoFallbackAttempts = 0
+        publicVpnIp = null
         importProfile(null, prefs)
-        logActivity("Settings reset", "Defaults reloaded", ActivityLevel.WARNING)
+        val pool = cachedServers.filter { it.isJapanOrKorea }.ifEmpty { cachedServers }
+        val picked = pool.randomOrNull()
+        if (picked != null) {
+            applyServerCredentials(picked)
+            logActivity("Settings reset", "Default server set to ${picked.flag} ${picked.displayCountry}", ActivityLevel.WARNING)
+        } else {
+            logActivity("Settings reset", "Defaults reloaded; fetching JP/KR server…", ActivityLevel.WARNING)
+            refreshServers(applyDefaultIfEmpty = true)
+        }
         _uiState.value = readState()
     }
 

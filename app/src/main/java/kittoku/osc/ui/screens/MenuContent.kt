@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.vector.ImageVector
+import kittoku.osc.data.APP_DISPLAY_VERSION
 
 enum class MenuPage(
     val title: String,
@@ -31,7 +32,7 @@ enum class MenuPage(
     PRIVACY_POLICY("Privacy Policy", "How your data is handled", Icons.Outlined.PrivacyTip, "Legal & App"),
     TERMS("Terms", "Conditions of use", Icons.Outlined.Description, "Legal & App"),
     ABOUT("About", "Overview & standards", Icons.Outlined.Info, "Legal & App"),
-    VERSION("Version", "v1.3 · Check for updates", Icons.Outlined.NewReleases, "Legal & App"),
+    VERSION("Version", "v$APP_DISPLAY_VERSION · Check for updates", Icons.Outlined.NewReleases, "Legal & App"),
 }
 
 @Immutable
@@ -156,7 +157,7 @@ internal object MenuContent {
         ),
         FaqItem(
             "How do I check for app updates?",
-            "Open the hamburger menu in the top-left corner, select Version, and tap Check for Update to compare your installed v1.3 against the latest release on gidor.co.",
+            "Open the hamburger menu in the top-left corner, select Version, and tap Check for Update to compare your installed v$APP_DISPLAY_VERSION against the latest release on gidor.co.",
         ),
     )
 

@@ -12,16 +12,25 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kittoku.osc.preference.OscPrefKey
 import kittoku.osc.service.ACTION_VPN_CONNECT
 import kittoku.osc.service.ACTION_VPN_DISCONNECT
 import kittoku.osc.service.SstpVpnService
 import kittoku.osc.ui.OscApp
 import kittoku.osc.ui.state.ActivityLevel
+import kittoku.osc.ui.state.AppThemeMode
 import kittoku.osc.ui.state.OscViewModel
 import kittoku.osc.ui.theme.OpenSstpTheme
 import kotlinx.coroutines.delay
@@ -96,10 +105,38 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.autoFallbackEvents.collect { event ->
+                    showSnackbar(
+                        "Connection failed — trying ${event.server.flag} ${event.server.displayCountry} (${event.attempt}/${event.maxAttempts})"
+                    )
+                    delay(550L)
+                    connectCurrentServer(armAutoFallback = false)
+                }
+            }
+        }
+
         setContent {
-            OpenSstpTheme {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val darkTheme = when (uiState.themeMode) {
+                AppThemeMode.SYSTEM -> systemDark
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+            val view = LocalView.current
+            SideEffect {
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
+            }
+
+            OpenSstpTheme(darkTheme = darkTheme) {
                 OscApp(
                     viewModel = viewModel,
+                    isDarkTheme = darkTheme,
+                    onToggleTheme = { viewModel.toggleDarkLightTheme(darkTheme) },
                     snackbarHostState = snackbarHostState,
                     validationError = validationError.value,
                     onDismissError = { validationError.value = null },
@@ -131,11 +168,12 @@ class MainActivity : ComponentActivity() {
 
         if (shouldDisconnect) {
             validationError.value = null
+            viewModel.notifyUserDisconnected()
             startVpnService(ACTION_VPN_DISCONNECT)
             return
         }
 
-        connectCurrentServer()
+        connectCurrentServer(armAutoFallback = true)
     }
 
     private fun handleTryNextServerAndConnect() {
@@ -150,25 +188,30 @@ class MainActivity : ComponentActivity() {
         showSnackbar("Trying ${next.flag} ${next.displayCountry}")
 
         if (wasActive) {
+            viewModel.notifyUserDisconnected()
             lifecycleScope.launch {
                 startVpnService(ACTION_VPN_DISCONNECT)
                 delay(450L)
-                connectCurrentServer()
+                connectCurrentServer(armAutoFallback = true)
             }
         } else {
-            connectCurrentServer()
+            connectCurrentServer(armAutoFallback = true)
         }
     }
 
-    private fun connectCurrentServer() {
+    private fun connectCurrentServer(armAutoFallback: Boolean = false) {
         val error = viewModel.validateSettings()
         if (error != null) {
             validationError.value = error
+            viewModel.notifyUserDisconnected()
             viewModel.logActivity("Validation error", error, ActivityLevel.ERROR)
             return
         }
 
         validationError.value = null
+        if (armAutoFallback) {
+            viewModel.notifyUserConnectStarted()
+        }
         val prepareIntent = VpnService.prepare(this)
         if (prepareIntent != null) {
             vpnPreparationLauncher.launch(prepareIntent)

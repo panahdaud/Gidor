@@ -23,11 +23,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Http
 import androidx.compose.material.icons.rounded.Lan
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -76,6 +79,7 @@ import kittoku.osc.ui.components.SettingActionRow
 import kittoku.osc.ui.components.SettingSwitchRow
 import kittoku.osc.ui.components.SingleSelectDialog
 import kittoku.osc.ui.components.TextInputDialog
+import kittoku.osc.ui.state.AppThemeMode
 import kittoku.osc.ui.state.OscUiState
 
 private enum class SettingsDialog {
@@ -103,6 +107,7 @@ internal fun SettingsScreen(
     state: OscUiState,
     supportedSslProtocols: List<String>,
     supportedCipherSuites: List<String>,
+    onSetThemeMode: (AppThemeMode) -> Unit,
     onSetString: (OscPrefKey, String) -> Unit,
     onSetInt: (OscPrefKey, Int) -> Unit,
     onSetBoolean: (OscPrefKey, Boolean) -> Unit,
@@ -182,6 +187,81 @@ internal fun SettingsScreen(
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                     ),
                 )
+            }
+
+            // Appearance Section
+            if (matches("theme", "appearance", "dark", "light", "system", "mode", "color")) {
+                item {
+                    SectionHeader("Appearance")
+                    MinimalCard {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = when (state.themeMode) {
+                                        AppThemeMode.SYSTEM -> Icons.Rounded.Contrast
+                                        AppThemeMode.LIGHT -> Icons.Rounded.LightMode
+                                        AppThemeMode.DARK -> Icons.Rounded.DarkMode
+                                    },
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Theme",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = "${state.themeMode.label} appearance",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                AppThemeMode.entries.forEach { mode ->
+                                    val selected = state.themeMode == mode
+                                    FilterChip(
+                                        selected = selected,
+                                        onClick = { onSetThemeMode(mode) },
+                                        label = { Text(mode.label) },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = when (mode) {
+                                                    AppThemeMode.SYSTEM -> Icons.Rounded.Contrast
+                                                    AppThemeMode.LIGHT -> Icons.Rounded.LightMode
+                                                    AppThemeMode.DARK -> Icons.Rounded.DarkMode
+                                                },
+                                                contentDescription = null,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            selectedLeadingIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("theme_chip_${mode.name.lowercase()}"),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // SSL / TLS Section
@@ -620,7 +700,7 @@ internal fun SettingsScreen(
                     MinimalCard {
                         SettingActionRow(
                             title = "Reset Settings",
-                            value = "Restore all settings to defaults",
+                            value = "Restore defaults and pick a JP/KR server",
                             icon = Icons.Rounded.RestartAlt,
                             onClick = { activeDialog = SettingsDialog.RESET_CONFIRM },
                             modifier = Modifier.testTag("reset_settings_row"),
@@ -840,7 +920,7 @@ internal fun SettingsScreen(
             title = { Text("Reset Settings?", style = MaterialTheme.typography.titleLarge) },
             text = {
                 Text(
-                    "Restore all active settings back to their default values? Saved profiles remain untouched.",
+                    "Restore all active settings back to their default values and automatically select a random JP/KR server? Your theme choice stays unchanged.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

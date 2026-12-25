@@ -121,9 +121,7 @@ fun ServersScreen(
             val queryMatch = q.isEmpty() ||
                 server.displayCountry.lowercase().contains(q) ||
                 server.country.lowercase().contains(q) ||
-                server.countryCode.lowercase().contains(q) ||
-                server.softetherHostname.lowercase().contains(q) ||
-                server.ip.contains(q)
+                server.countryCode.lowercase().contains(q)
             countryMatch && queryMatch
         }
 
@@ -174,7 +172,7 @@ fun ServersScreen(
                         )
                         Text(
                             text = if (state.servers.isNotEmpty()) {
-                                "${state.servers.size} SSTP nodes · Credentials: vpn / vpn"
+                                "${state.servers.size} SSTP servers available"
                             } else {
                                 "Public SoftEther SSTP directory"
                             },
@@ -231,7 +229,7 @@ fun ServersScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("servers_search_input"),
-                    placeholder = { Text("Search country, host, IP, or port…") },
+                    placeholder = { Text("Search country…") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Rounded.Search,
@@ -529,7 +527,7 @@ private fun ServerCard(
                         }
                     }
                     Text(
-                        text = server.softetherHostname,
+                        text = server.countryCode.ifBlank { "SSTP" },
                         style = MonoSmallTextStyle,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -591,9 +589,6 @@ private fun ServerCard(
                 }
                 TagChip(text = "${server.sessions} sessions")
                 TagChip(text = server.uptime)
-                if (server.ip.isNotBlank()) {
-                    TagChip(text = server.ip)
-                }
             }
         }
     }

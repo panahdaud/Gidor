@@ -160,6 +160,9 @@ fun MondiadHomeBanner(
                                     // Enable Mondiad SDK Logcat diagnostics (tag: "Mnd") before first BannerView init
                                     Mnd.banners.logLevel = Log.DEBUG
                                 }
+                                // Demo mode enabled briefly to verify the 320x50 banner layout
+                                Mnd.banners.demoMode = true
+                                Log.d(TAG, "Initializing BannerView in demo mode for zone $zoneId")
                                 val density = ctx.resources.displayMetrics.density
                                 BannerView(ctx).apply {
                                     layoutParams = ViewGroup.LayoutParams(

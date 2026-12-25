@@ -47,7 +47,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Public
@@ -112,9 +114,11 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     state: OscUiState,
+    isDarkTheme: Boolean,
     validationError: String?,
     onDismissError: () -> Unit,
     onOpenMenu: () -> Unit,
+    onToggleTheme: () -> Unit,
     onToggleConnection: () -> Unit,
     onTryNextServer: () -> Unit,
     onShuffleJpKr: () -> Unit,
@@ -208,6 +212,27 @@ fun HomeScreen(
                                 text = "v$APP_DISPLAY_VERSION",
                                 style = MonoSmallTextStyle,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onToggleTheme,
+                        modifier = Modifier.testTag("home_theme_toggle_button"),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surface)
+                                .padding(0.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                contentDescription = if (isDarkTheme) "Switch to light mode" else "Switch to dark mode",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
                             )
                         }
                     }
@@ -416,9 +441,14 @@ private fun HeroConnectionCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(26.dp),
         color = MaterialTheme.colorScheme.surface,
+        shadowElevation = if (signalColors.isDark) 0.dp else 1.dp,
         border = BorderStroke(
             width = 1.dp,
-            color = if (isConnected) signalColors.connected.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant,
+            color = when {
+                isConnected -> signalColors.connected.copy(alpha = 0.42f)
+                isConnecting -> signalColors.connecting.copy(alpha = 0.36f)
+                else -> MaterialTheme.colorScheme.outlineVariant
+            },
         ),
     ) {
         Box(
@@ -573,8 +603,10 @@ private fun HeroConnectionCard(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     ),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                    modifier = Modifier.testTag("try_next_server_button"),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("try_next_server_button"),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.SkipNext,

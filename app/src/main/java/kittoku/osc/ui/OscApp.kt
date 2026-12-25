@@ -89,6 +89,8 @@ enum class OscTab(
 @Composable
 fun OscApp(
     viewModel: OscViewModel,
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit,
     snackbarHostState: SnackbarHostState,
     validationError: String?,
     onDismissError: () -> Unit,
@@ -111,7 +113,7 @@ fun OscApp(
 
     val handleResetDefaults: () -> Unit = {
         viewModel.resetToDefaults()
-        onNotify("Defaults reloaded")
+        onNotify("Defaults restored · JP/KR server selected")
     }
 
     val handleSelectServer: (VpnServer) -> Unit = { server ->
@@ -379,9 +381,11 @@ fun OscApp(
                                 )
                                 target == OscTab.CONNECT.name -> HomeScreen(
                                     state = state,
+                                    isDarkTheme = isDarkTheme,
                                     validationError = validationError,
                                     onDismissError = onDismissError,
                                     onOpenMenu = { scope.launch { drawerState.open() } },
+                                    onToggleTheme = onToggleTheme,
                                     onToggleConnection = onToggleConnection,
                                     onTryNextServer = onTryNextServerAndConnect,
                                     onShuffleJpKr = handleRandomJpKr,
@@ -401,6 +405,7 @@ fun OscApp(
                                     state = state,
                                     supportedSslProtocols = viewModel.supportedSslProtocols,
                                     supportedCipherSuites = viewModel.supportedCipherSuites,
+                                    onSetThemeMode = { viewModel.setThemeMode(it) },
                                     onSetString = { k, v -> viewModel.setString(k, v) },
                                     onSetInt = { k, v -> viewModel.setInt(k, v) },
                                     onSetBoolean = { k, v -> viewModel.setBoolean(k, v) },

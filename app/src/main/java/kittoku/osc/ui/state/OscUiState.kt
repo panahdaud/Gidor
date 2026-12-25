@@ -13,6 +13,19 @@ import kittoku.osc.preference.AUTH_PROTOCOl_PAP
 import kittoku.osc.preference.LIST_TYPE_ALLOWED
 
 @Immutable
+enum class AppThemeMode(val prefValue: String, val label: String) {
+    SYSTEM("SYSTEM", "System"),
+    LIGHT("LIGHT", "Light"),
+    DARK("DARK", "Dark"),
+    ;
+
+    companion object {
+        fun fromPref(value: String?): AppThemeMode =
+            entries.firstOrNull { it.prefValue == value } ?: SYSTEM
+    }
+}
+
+@Immutable
 enum class ActivityLevel {
     INFO,
     SUCCESS,
@@ -164,6 +177,7 @@ data class OscUiState(
     val speedTest: SpeedTestResult = SpeedTestResult(),
     val activityLog: List<ActivityEvent> = emptyList(),
     val updateCheckStatus: UpdateCheckStatus = UpdateCheckStatus.Idle,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
 ) {
     val connectionState: ConnectionState
         get() = when {
