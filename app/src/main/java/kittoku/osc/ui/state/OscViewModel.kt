@@ -120,7 +120,7 @@ class OscViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
-        logActivity("App ready", "Open SSTP v$APP_DISPLAY_VERSION", ActivityLevel.INFO)
+        logActivity("App ready", "Gidor v$APP_DISPLAY_VERSION", ActivityLevel.INFO)
         lastObservedConnState = _uiState.value.connectionState
         startTrafficMonitor()
         refreshServers(applyDefaultIfEmpty = true)
@@ -308,7 +308,7 @@ class OscViewModel(application: Application) : AndroidViewModel(application) {
                 is UpdateCheckStatus.UpToDate ->
                     logActivity("Update check", "Running latest v$APP_DISPLAY_VERSION", ActivityLevel.SUCCESS)
                 is UpdateCheckStatus.UpdateAvailable ->
-                    logActivity("Update available", "v${status.latestVersion} available on gidor.co", ActivityLevel.WARNING)
+                    logActivity("Update available", "v${status.latestVersion} available on GitHub Releases", ActivityLevel.WARNING)
                 is UpdateCheckStatus.Error ->
                     logActivity("Update check failed", status.message, ActivityLevel.ERROR)
                 else -> Unit

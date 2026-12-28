@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,6 +55,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,14 +63,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import coil3.compose.AsyncImage
+import kittoku.osc.BuildConfig
+import kittoku.osc.R
 import kittoku.osc.data.APP_DISPLAY_VERSION
 import kittoku.osc.data.CONTACT_EMAIL
 import kittoku.osc.data.CONTACT_WEBSITE
+import kittoku.osc.data.GITHUB_RELEASES_PAGE
+import kittoku.osc.data.GITHUB_REPO
+import kittoku.osc.data.GithubReleaseInfo
 import kittoku.osc.data.UpdateCheckStatus
 import kittoku.osc.ui.components.HairlineDivider
 import kittoku.osc.ui.components.MinimalCard
@@ -483,6 +495,7 @@ private fun ContactContent() {
 @Composable
 private fun AboutHeroCard() {
     val signalColors = LocalSignalColors.current
+    val isPreview = LocalInspectionMode.current
     MinimalCard {
         Column(
             modifier = Modifier
@@ -491,32 +504,28 @@ private fun AboutHeroCard() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
+            AsyncImage(
+                model = R.drawable.ic_gidor_logo,
+                contentDescription = "Gidor logo",
+                placeholder = if (isPreview) painterResource(R.drawable.ic_gidor_logo) else null,
+                error = if (isPreview) painterResource(R.drawable.ic_gidor_logo) else null,
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(58.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Shield,
-                    contentDescription = null,
-                    modifier = Modifier.size(30.dp),
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                )
-            }
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(18.dp)),
+            )
             Text(
-                text = "Open SSTP Client",
+                text = "Gidor",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             StatusBadge(
-                label = "VERSION $APP_DISPLAY_VERSION",
+                label = "VERSION $APP_DISPLAY_VERSION (BUILD ${BuildConfig.VERSION_CODE})",
                 color = signalColors.connected,
                 containerColor = signalColors.connectedSurface,
             )
             Text(
-                text = "Secure, minimal SSTP VPN client published by gidor.co",
+                text = "Fast, private SSTP VPN client published by gidor.co",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -533,14 +542,27 @@ private fun VersionContent(
     val context = LocalContext.current
     val signalColors = LocalSignalColors.current
 
+    val openHttpsUrl: (String) -> Unit = { url ->
+        if (url.startsWith("https://")) {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+                .onFailure { Toast.makeText(context, "Unable to open link", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (updateStatus is UpdateCheckStatus.Idle) {
+            onCheckForUpdates()
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MinimalCard {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 28.dp, horizontal = 20.dp),
+                    .padding(vertical = 26.dp, horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Box(
                     modifier = Modifier
@@ -563,35 +585,47 @@ private fun VersionContent(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = "Installed Version · Release Channel: gidor.co",
+                    text = "Installed Build ${BuildConfig.VERSION_CODE} · Source: github.com/$GITHUB_REPO",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
                 )
 
                 Spacer(Modifier.height(4.dp))
 
-                Button(
-                    onClick = onCheckForUpdates,
-                    enabled = updateStatus !is UpdateCheckStatus.Checking,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                    modifier = Modifier.testTag("check_update_button"),
-                ) {
-                    if (updateStatus is UpdateCheckStatus.Checking) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text("Checking gidor.co…")
-                    } else {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Check for Update")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onCheckForUpdates,
+                        enabled = updateStatus !is UpdateCheckStatus.Checking,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                        modifier = Modifier.testTag("check_update_button"),
+                    ) {
+                        if (updateStatus is UpdateCheckStatus.Checking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Checking GitHub…")
+                        } else {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("Check for Update")
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { openHttpsUrl(GITHUB_RELEASES_PAGE) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("open_github_releases_button"),
+                    ) {
+                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Releases")
                     }
                 }
             }
@@ -622,11 +656,22 @@ private fun VersionContent(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = "Version ${updateStatus.currentVersion} matches the latest release on gidor.co.",
+                                text = "Installed v${updateStatus.currentVersion} matches latest GitHub release (v${updateStatus.latestVersion}).",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                    }
+                }
+
+                if (updateStatus.recentReleases.isNotEmpty()) {
+                    SectionHeader("Recent Release Changelogs")
+                    updateStatus.recentReleases.take(5).forEach { release ->
+                        ReleaseChangelogCard(
+                            release = release,
+                            isNewer = false,
+                            onOpenRelease = { openHttpsUrl(release.htmlUrl) },
+                        )
                     }
                 }
             }
@@ -636,11 +681,11 @@ private fun VersionContent(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     color = signalColors.connectingSurface,
-                    border = BorderStroke(1.dp, signalColors.connecting.copy(alpha = 0.35f)),
+                    border = BorderStroke(1.dp, signalColors.connecting.copy(alpha = 0.45f)),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -653,28 +698,69 @@ private fun VersionContent(
                             )
                             Column {
                                 Text(
-                                    text = "Update available: v${updateStatus.latestVersion}",
+                                    text = "New version available: v${updateStatus.latestVersion}",
                                     style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface,
                                 )
                                 Text(
-                                    text = "Current: v${updateStatus.currentVersion}",
+                                    text = "Installed: v${updateStatus.currentVersion} → Latest: v${updateStatus.latestVersion}",
                                     style = MonoSmallTextStyle,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
-                        OutlinedButton(
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, updateStatus.url.toUri())
-                                runCatching { context.startActivity(intent) }
-                            },
-                            shape = RoundedCornerShape(12.dp),
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Open gidor.co")
+                            val apkUrl = updateStatus.latestRelease?.apkDownloadUrl
+                            if (!apkUrl.isNullOrBlank()) {
+                                Button(
+                                    onClick = { openHttpsUrl(apkUrl) },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("download_update_apk_button"),
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text("Download APK")
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { openHttpsUrl(updateStatus.url) },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("go_to_release_page_button"),
+                            ) {
+                                Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Go to Release")
+                            }
                         }
+                        Text(
+                            text = "Opens the signed release asset securely in your browser without requiring sensitive app-install permissions.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                val listToShow = updateStatus.newerReleases.ifEmpty { updateStatus.recentReleases }
+                if (listToShow.isNotEmpty()) {
+                    SectionHeader(
+                        if (updateStatus.newerReleases.isNotEmpty()) "What's New (${updateStatus.newerReleases.size})"
+                        else "Release Changelogs"
+                    )
+                    listToShow.forEach { release ->
+                        ReleaseChangelogCard(
+                            release = release,
+                            isNewer = updateStatus.newerReleases.any { it.tagName == release.tagName },
+                            onOpenRelease = { openHttpsUrl(release.htmlUrl) },
+                        )
                     }
                 }
             }
@@ -685,26 +771,97 @@ private fun VersionContent(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                        Text(
-                            text = updateStatus.message,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ErrorOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                            Text(
+                                text = updateStatus.message,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { openHttpsUrl(GITHUB_RELEASES_PAGE) },
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Open GitHub Releases")
+                        }
                     }
                 }
             }
 
             else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun ReleaseChangelogCard(
+    release: GithubReleaseInfo,
+    isNewer: Boolean,
+    onOpenRelease: () -> Unit,
+) {
+    val signalColors = LocalSignalColors.current
+    MinimalCard {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = release.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    if (release.publishedAt.isNotBlank()) {
+                        Text(
+                            text = "${release.tagName} · ${release.publishedAt}",
+                            style = MonoSmallTextStyle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                if (isNewer) {
+                    StatusBadge(
+                        label = "NEW",
+                        color = signalColors.connecting,
+                        containerColor = signalColors.connectingSurface,
+                    )
+                }
+            }
+            HairlineDivider(modifier = Modifier.padding(horizontal = 0.dp))
+            Text(
+                text = release.changelog,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = onOpenRelease,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.align(Alignment.End),
+            ) {
+                Icon(Icons.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Release Page")
+            }
         }
     }
 }

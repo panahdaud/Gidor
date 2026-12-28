@@ -1,41 +1,40 @@
-# Gidor NOWPayments Billing Backend (Cloudflare Worker)
+# Gidor License Key & Billing Backend (Cloudflare Worker)
 
-This Worker keeps your **NOWPayments API key**, **IPN Secret Key**, and **Firebase Service Account** off the Android APK while verifying every blockchain payment callback via **HMAC-SHA512** before activating Pro subscriptions in Firestore.
+Production-grade Cloudflare Worker for **Gidor** (`https://billing.gidor.co`) powering:
+- **EUR Pro Plans**: `pro_3m` (€0.99 / 90 days), `pro_6m` (€1.99 / 180 days), `pro_12m` (€3.99 / 365 days)
+- **Zero-account License Keys** (`GDR-XXXX-XXXX-XXXX-XXXX`, stored **only as SHA-256 hashes** in Firestore under `license_keys/{keyHash}`)
+- **Live minimum-payment filtering** (`/v1/available-cryptos`) using floating-rate NOWPayments calls (`is_fixed_rate: false`, `is_fee_paid_by_user: false`) for the lowest possible minimums
+- **Server-enforced 10-device limit** with remote device removal
+- **Optional Google Sign-In linking** (`/v1/license/link`)
+- **Admin key issue/revoke routes** (disabled unless `ADMIN_API_SECRET` is configured)
 
-## 1. Deploy to Cloudflare Workers
+## 1. Cloudflare Secrets & Variables
 
-Add these **Secrets** (encrypted) in **Cloudflare Dashboard → Worker → Settings → Variables and Secrets** (or via `wrangler secret put <NAME>`):
+**Secrets** (encrypted — Cloudflare Dashboard → Worker → Settings → Variables and Secrets):
 - `NOWPAYMENTS_API_KEY`
 - `NOWPAYMENTS_IPN_SECRET`
-- `FIREBASE_SERVICE_ACCOUNT` (JSON from Firebase Console → Project Settings → Service accounts → Generate new private key)
+- `FIREBASE_SERVICE_ACCOUNT` (service account JSON with Firestore write access)
+- `ADMIN_API_SECRET` *(optional — 32+ random chars to enable `/v1/admin/license/issue` and `/revoke`)*
 
-Add these **Variables** (non-secret):
-- `FIREBASE_WEB_API_KEY`: `AIzaSyCfz55yw6p4K2IiKrpVdC1GpH-ZHf9cYIU`
+**Variables**:
+- `FIREBASE_WEB_API_KEY`: `<Browser key (auto created by Firebase) from Google Cloud Console>`
 - `FIREBASE_PROJECT_ID`: `gen-lang-client-0875761337`
 - `FIRESTORE_DATABASE_ID`: `ai-studio-android-ossp-1efcbd36-73d6-4057-aba2-028adb5ac106`
 - `PUBLIC_WORKER_BASE_URL`: `https://billing.gidor.co`
 
-Deploy via Wrangler or paste `nowpayments-worker.js` directly in the Cloudflare editor, then visit:
+Deploy `nowpayments-worker.js`, then verify `https://billing.gidor.co/health` returns `"version": "2.0"` and `true` for each configured flag.
 
-```
-https://billing.gidor.co/health
-```
+## 2. Android App Config
 
-Every flag under `"configured"` should be `true` (only boolean flags are returned, never secret values).
-
-## 2. Configure the Android App
-
-In **AI Studio → Secrets** (or your CI build environment), set:
-
+Only the public Worker URL lives in `.env.example` / AI Studio Secrets:
 ```properties
 GIDOR_BILLING_BASE_URL=https://billing.gidor.co
 ```
-
-Leave `NOWPAYMENTS_API_KEY` unset/empty in production Android builds so no merchant keys ever ship inside the APK.
+No merchant API keys or secrets ever ship inside the APK.
 
 ## 3. Security Guarantees
 
-- Prices (`$0.99` for 3 months / `$2.99` for 12 months) are strictly computed server-side from `plan_id`.
-- User endpoints verify the caller's Firebase ID token (`Authorization: Bearer <token>`).
-- `/v1/ipn` validates `x-nowpayments-sig` using constant-time **HMAC-SHA512** over recursively sorted JSON before updating Firestore.
-- Client Firestore rules block users from modifying `planId`, `subscriptionStatus`, `deviceLimit`, `subscriptionExpiresAt`, or setting order status to `finished`.
+- Prices (`€0.99`, `€1.99`, `€3.99`) and license durations (`90`, `180`, `365` days) are enforced strictly server-side.
+- `/v1/ipn` verifies `x-nowpayments-sig` via constant-time **HMAC-SHA512** over sorted JSON, checks `price_currency == "eur"` and minimum price, and skips already-fulfilled orders (idempotent).
+- Only SHA-256 hashes of license keys are persisted in `license_keys/{hash}`. One-time delivery keys on `checkout_orders` are wiped immediately after retrieval.
+- `firestore.rules` blocks direct client access to `license_keys/**` and `checkout_orders/**`.

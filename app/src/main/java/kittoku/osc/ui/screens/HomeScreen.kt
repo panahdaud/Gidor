@@ -176,34 +176,24 @@ fun HomeScreen(
                                 tint = MaterialTheme.colorScheme.onBackground,
                             )
                         }
-                        Box(
+                        coil3.compose.AsyncImage(
+                            model = kittoku.osc.R.drawable.ic_gidor_logo,
+                            contentDescription = "Gidor logo",
+                            placeholder = if (androidx.compose.ui.platform.LocalInspectionMode.current) {
+                                androidx.compose.ui.res.painterResource(kittoku.osc.R.drawable.ic_gidor_logo)
+                            } else null,
+                            error = if (androidx.compose.ui.platform.LocalInspectionMode.current) {
+                                androidx.compose.ui.res.painterResource(kittoku.osc.R.drawable.ic_gidor_logo)
+                            } else null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (state.connectionState == ConnectionState.CONNECTED) {
-                                        signalColors.connected
-                                    } else {
-                                        MaterialTheme.colorScheme.primary
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Shield,
-                                contentDescription = null,
-                                tint = if (state.connectionState == ConnectionState.CONNECTED) {
-                                    Color.White
-                                } else {
-                                    MaterialTheme.colorScheme.onPrimary
-                                },
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                        )
                         Spacer(Modifier.width(4.dp))
                         Column {
                             Text(
-                                text = "Open SSTP",
+                                text = "Gidor",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onBackground,
                             )

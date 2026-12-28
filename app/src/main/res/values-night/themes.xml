@@ -1,5 +1,5 @@
 <resources>
-    <style name="Theme.OpenSSTPClient" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.Gidor" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">#10B981</item>
         <item name="colorPrimaryVariant">#059669</item>
         <item name="colorOnPrimary">#042F2E</item>

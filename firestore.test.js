@@ -35,6 +35,16 @@ test("Unauthenticated users are denied all access", async () => {
   await assertFails(db.collection("users").doc(ALICE_UID).get());
   await assertFails(db.collection("users").doc(ALICE_UID).collection("orders").get());
   await assertFails(db.collection("users").doc(ALICE_UID).collection("devices").get());
+  await assertFails(db.collection("license_keys").doc("hash123").get());
+  await assertFails(db.collection("checkout_orders").doc("ord123").get());
+});
+
+test("Signed-in users cannot directly read or write license_keys or checkout_orders", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  await assertFails(aliceDb.collection("license_keys").doc("hash123").get());
+  await assertFails(aliceDb.collection("license_keys").doc("hash123").set({ status: "active" }));
+  await assertFails(aliceDb.collection("checkout_orders").doc("ord123").get());
+  await assertFails(aliceDb.collection("checkout_orders").doc("ord123").set({ fulfilled: true }));
 });
 
 test("User can initialize free account, update profile, but CANNOT self-upgrade subscription", async () => {
@@ -91,7 +101,7 @@ test("User can initialize free account, update profile, but CANNOT self-upgrade 
   );
 });
 
-test("User can create pending crypto order with exact plan price, cannot forge finished status or tamper price", async () => {
+test("User can create pending EUR crypto order with exact plan price, cannot forge finished status or tamper price", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
   const now = new Date(Date.now() - 2000);
   const orderId = `${ALICE_UID}_pro_12m_1700000000`;
@@ -101,11 +111,27 @@ test("User can create pending crypto order with exact plan price, cannot forge f
       userId: ALICE_UID,
       orderId,
       planId: "pro_12m",
-      priceAmount: 2.99,
-      priceCurrency: "usd",
+      priceAmount: 3.99,
+      priceCurrency: "eur",
       payCurrency: "usdttrc20",
-      payAmount: 2.99,
+      payAmount: 4.30,
       invoiceUrl: "https://nowpayments.io/payment/?iid=12345",
+      paymentStatus: "waiting",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // 6-month EUR plan works
+  const order6m = `${ALICE_UID}_pro_6m_1700000000`;
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("orders").doc(order6m).set({
+      userId: ALICE_UID,
+      orderId: order6m,
+      planId: "pro_6m",
+      priceAmount: 1.99,
+      priceCurrency: "eur",
+      payCurrency: "ltc",
       paymentStatus: "waiting",
       createdAt: now,
       updatedAt: now,
@@ -133,8 +159,24 @@ test("User can create pending crypto order with exact plan price, cannot forge f
       orderId: fakeOrder,
       planId: "pro_12m",
       priceAmount: 0.01,
-      priceCurrency: "usd",
+      priceCurrency: "eur",
       payCurrency: "usdttrc20",
+      paymentStatus: "waiting",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Wrong currency (usd instead of eur) MUST fail
+  const usdOrder = `${ALICE_UID}_pro_3m_1700000003`;
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("orders").doc(usdOrder).set({
+      userId: ALICE_UID,
+      orderId: usdOrder,
+      planId: "pro_3m",
+      priceAmount: 0.99,
+      priceCurrency: "usd",
+      payCurrency: "ltc",
       paymentStatus: "waiting",
       createdAt: now,
       updatedAt: now,
@@ -149,7 +191,7 @@ test("User can create pending crypto order with exact plan price, cannot forge f
       orderId: futureOrder,
       planId: "pro_3m",
       priceAmount: 0.99,
-      priceCurrency: "usd",
+      priceCurrency: "eur",
       payCurrency: "ltc",
       paymentStatus: "waiting",
       createdAt: new Date(Date.now() + 120000),

@@ -1,6 +1,26 @@
 # Changelog
 
-All notable changes to Open SSTP are documented in this file.
+All notable changes to Gidor are documented in this file.
+
+## v2.0 (60)
+- **Renamed entire app to Gidor** across UI, launcher resources, themes, release artifacts, documentation, and privacy policy (keeping `applicationId "kittoku.osc"` unchanged for seamless upgrades and Firebase compatibility).
+- **New brand identity & visuals**: Generated a modern geometric G-shield logo and adaptive/round launcher icons for all densities, plus custom hero and global multi-device banners for the Pro screen.
+- **License Key & Subscription System v2**:
+  - Replaced legacy guest checkout with production-grade `GDR-XXXX-XXXX-XXXX-XXXX` license keys (stored server-side strictly as SHA-256 hashes; no sign-in or email required).
+  - Updated EUR Pro plans with discount callouts and unlimited traffic: **3 Months (€0.99, 67% OFF)**, **6 Months (€1.99, 67% OFF, POPULAR)**, and **12 Months (€3.99, 66% OFF, BEST VALUE)**.
+  - Added server-enforced **10-device limit**, active device management/removal, license renewal/extension, and optional Google Sign-In backup.
+  - Added floating-rate EUR checkout (`is_fixed_rate: false`, `is_fee_paid_by_user: false`) to lower payment minimums, plus live **Available Cryptos per Plan** filtering showing eligible coin counts and minimum EUR amounts.
+- **GitHub Releases Version Checker**: Updated the top-left menu **Version** submenu to check `panahdaud/Gidor` releases on GitHub, display installed vs latest version, show changelogs for new/recent releases, and provide Download APK / Release Page actions (browser-based zero-permission flow).
+- **Security hardening**: Restricted `network_security_config.xml` to HTTPS and system CAs, strictly enforced `https://` for billing/release links, redacted user email addresses from Firestore error logs, added idempotent IPN handling, and sanitized backend 500 responses.
+
+## v1.12 (59)
+- Added full **pay-without-signing-in** guest crypto checkout on the Pro tab using a locally generated **Recovery Key** (`gdr_...`) so users can purchase 3-month or 12-month Pro immediately with any NOWPayments cryptocurrency.
+- Added secure hashed guest session handling (`X-Guest-Key` → SHA-256 `guestId`), `/v1/guest/status` (with 10-device tracking), `/v1/guest/claim` (optional Google account linking), and guest IPN activation in `/backend/nowpayments-worker.js` without weakening Firestore client security rules.
+- Added **Restore Key** and signed-in **Link Key** bottom sheets so guest subscriptions can be restored after reinstall, shared across up to 10 devices, or transferred to a Google account anytime.
+
+## v1.11 (58)
+- Removed `NOWPAYMENTS_API_KEY` and direct client-side payment calls from the Android app (`NowPaymentsService.kt`, `SubscriptionModels.kt`, `SubscriptionScreen.kt`, `.env.example`); all crypto payment requests route exclusively through the authenticated `https://billing.gidor.co` backend.
+- Removed the literal Firebase Web API key from `backend/README.md` and ignored `app/google-services.json` and `.kotlin/` in `.gitignore` so keys are never pushed to GitHub (restored securely via the `GOOGLE_SERVICES_JSON` GitHub Actions secret during release builds).
 
 ## v1.10 (57)
 - Removed the Mondiad banner ad from the Connect screen, deleted `MondiadBanner.kt`, and removed the `com.mndiad:android-sdk` dependency (which also eliminates the emulator WebView/Chromium logs and renderer crash).

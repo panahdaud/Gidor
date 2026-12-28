@@ -1,13 +1,13 @@
 <div align="center">
 
-<img src="images/icon.jpg" alt="Open SSTP" width="96" />
+<img src="images/icon.png" alt="Gidor" width="96" />
 
-# Open SSTP (Gidor)
+# Gidor
 
 **A modern, privacy-focused MS-SSTP VPN client for Android built with Jetpack Compose & Material 3.**
 
 [![Release APK](https://github.com/panahdaud/Gidor/actions/workflows/release.yml/badge.svg)](https://github.com/panahdaud/Gidor/actions/workflows/release.yml)
-![Version](https://img.shields.io/badge/version-1.5-10B981)
+![Version](https://img.shields.io/badge/version-2.0-10B981)
 ![Android](https://img.shields.io/badge/Android-6.0%2B-0F172A?logo=android&logoColor=white)
 ![Protocol](https://img.shields.io/badge/Protocol-MS--SSTP-0284C7)
 ![License](https://img.shields.io/badge/License-MIT-64748B)
@@ -20,7 +20,7 @@
 
 ## Overview
 
-Open SSTP (Gidor) brings a clean, Swiss-minimal Material 3 interface to the MS-SSTP protocol on Android. It connects automatically to curated SoftEther / VPN Gate SSTP relays with built-in server fallback, live public exit IP verification, real-time TX/RX transfer monitoring, an in-app speed test, and full System / Light / Dark theming.
+Gidor brings a clean, Swiss-minimal Material 3 interface to the MS-SSTP protocol on Android. It connects automatically to curated SoftEther / VPN Gate SSTP relays with built-in server fallback, live public exit IP verification, real-time TX/RX transfer monitoring, an in-app speed test, a license-key-powered Pro plan system, GitHub Releases update checking, and full System / Light / Dark theming.
 
 ---
 

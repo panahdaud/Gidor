@@ -10,4 +10,6 @@
 /releases
 .env
 *-debug.log
+app/google-services.json
+.kotlin/
 

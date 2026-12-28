@@ -161,23 +161,23 @@ fun OscApp(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Box(
+                        coil3.compose.AsyncImage(
+                            model = kittoku.osc.R.drawable.ic_gidor_logo,
+                            contentDescription = "Gidor logo",
+                            placeholder = if (androidx.compose.ui.platform.LocalInspectionMode.current) {
+                                androidx.compose.ui.res.painterResource(kittoku.osc.R.drawable.ic_gidor_logo)
+                            } else null,
+                            error = if (androidx.compose.ui.platform.LocalInspectionMode.current) {
+                                androidx.compose.ui.res.painterResource(kittoku.osc.R.drawable.ic_gidor_logo)
+                            } else null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(22.dp),
-                            )
-                        }
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Open SSTP",
+                                text = "Gidor",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -224,7 +224,7 @@ fun OscApp(
                                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
                             Text(
-                                text = "Unlimited · 10 devices · Crypto",
+                                text = "Unlimited · 10 devices · From €0.99",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.secondary,
                             )

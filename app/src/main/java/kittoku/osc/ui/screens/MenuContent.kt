@@ -83,7 +83,7 @@ internal object MenuContent {
                 "Server list fetch from the configured directory endpoint",
                 "Public IP lookup (e.g., api.ipify.org) solely to display your active exit IP on the Connect screen",
                 "Speed test requests (Cloudflare speed endpoints) only when you explicitly tap Run Test",
-                "Version check against gidor.co only when you tap Check for Update",
+                "Version & changelog check against GitHub Releases (panahdaud/Gidor) only when you tap Check for Update",
             ),
             body = "The app makes only the minimal requests necessary for its core features:",
         ),
@@ -157,7 +157,7 @@ internal object MenuContent {
         ),
         FaqItem(
             "How do I check for app updates?",
-            "Open the hamburger menu in the top-left corner, select Version, and tap Check for Update to compare your installed v$APP_DISPLAY_VERSION against the latest release on gidor.co.",
+            "Open the hamburger menu in the top-left corner, select Version, and tap Check for Update to compare your installed v$APP_DISPLAY_VERSION against the latest Gidor release on GitHub.",
         ),
     )
 
@@ -369,8 +369,8 @@ internal object MenuContent {
 
     val aboutSections = listOf(
         InfoSection(
-            heading = "Modern Open SSTP Client",
-            body = "A clean, minimal, high-precision Android SSTP VPN client engineered for fast connection switching, real-time visibility, and zero clutter.",
+            heading = "Modern Gidor VPN Client",
+            body = "A clean, minimal, high-precision Android SSTP VPN client engineered for fast connection switching, real-time visibility, license-key flexibility, and zero clutter.",
         ),
         InfoSection(
             heading = "Standard VPN App Highlights",
@@ -385,7 +385,7 @@ internal object MenuContent {
         ),
         InfoSection(
             heading = "Protocol & Network Credits",
-            body = "Built on the Open SSTP Client protocol implementation and compatible with public SoftEther/SSTP relay servers from the VPN Gate Academic Experiment Project (vpngate.net), University of Tsukuba.",
+            body = "Gidor builds on an open-source MS-SSTP protocol engine and connects to public SoftEther/SSTP relay servers from the VPN Gate Academic Experiment Project (vpngate.net), University of Tsukuba.",
         ),
     )
 }

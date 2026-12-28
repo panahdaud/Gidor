@@ -14,6 +14,9 @@ import kotlin.math.max
 internal val APP_DISPLAY_VERSION: String = BuildConfig.VERSION_NAME
 internal const val CONTACT_WEBSITE = "https://gidor.co"
 internal const val CONTACT_EMAIL = "info@gidor.co"
+internal const val GITHUB_REPO = "panahdaud/Gidor"
+internal const val GITHUB_RELEASES_PAGE = "https://github.com/panahdaud/Gidor/releases"
+private const val GITHUB_RELEASES_API = "https://api.github.com/repos/panahdaud/Gidor/releases?per_page=10"
 
 enum class SpeedTestPhase {
     IDLE,
@@ -34,14 +37,32 @@ data class SpeedTestResult(
     val errorMessage: String? = null,
 )
 
+@Immutable
+data class GithubReleaseInfo(
+    val tagName: String,
+    val version: String,
+    val name: String,
+    val changelog: String,
+    val publishedAt: String,
+    val htmlUrl: String,
+    val apkDownloadUrl: String? = null,
+)
+
 sealed interface UpdateCheckStatus {
     data object Idle : UpdateCheckStatus
     data object Checking : UpdateCheckStatus
-    data class UpToDate(val currentVersion: String, val latestVersion: String) : UpdateCheckStatus
+    data class UpToDate(
+        val currentVersion: String,
+        val latestVersion: String,
+        val recentReleases: List<GithubReleaseInfo> = emptyList(),
+    ) : UpdateCheckStatus
     data class UpdateAvailable(
         val currentVersion: String,
         val latestVersion: String,
-        val url: String = CONTACT_WEBSITE,
+        val url: String = GITHUB_RELEASES_PAGE,
+        val latestRelease: GithubReleaseInfo? = null,
+        val newerReleases: List<GithubReleaseInfo> = emptyList(),
+        val recentReleases: List<GithubReleaseInfo> = emptyList(),
     ) : UpdateCheckStatus
     data class Error(val message: String) : UpdateCheckStatus
 }
@@ -250,57 +271,107 @@ internal object NetworkTools {
 
     suspend fun checkLatestVersion(currentVersion: String = APP_DISPLAY_VERSION): UpdateCheckStatus =
         withContext(Dispatchers.IO) {
-            val candidates = listOf(
-                "$CONTACT_WEBSITE/version.json",
-                "$CONTACT_WEBSITE/api/version",
-                "$CONTACT_WEBSITE/latest-version.txt",
-                "$CONTACT_WEBSITE/",
-            )
-
-            val versionRegex = Regex("""(?i)(?:version|latest_version|latest|release|v)["'\s:=]{0,6}(\d+\.\d+(?:\.\d+)?)""")
-
-            var reachable = false
-            for (urlStr in candidates) {
-                var conn: HttpURLConnection? = null
-                try {
-                    conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                        requestMethod = "GET"
-                        connectTimeout = 8_000
-                        readTimeout = 8_000
-                        instanceFollowRedirects = true
-                        setRequestProperty("Accept", "application/json, text/plain, text/html")
-                    }
-                    val code = conn.responseCode
-                    if (code !in 200..299) continue
-                    reachable = true
-
-                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    val trimmed = body.trim()
-                    val foundVersion = when {
-                        Regex("""^\d+\.\d+(?:\.\d+)?$""").matches(trimmed) -> trimmed
-                        else -> versionRegex.find(trimmed)?.groupValues?.getOrNull(1)
-                    }
-
-                    if (!foundVersion.isNullOrBlank()) {
-                        return@withContext if (compareSemver(foundVersion, currentVersion) > 0) {
-                            UpdateCheckStatus.UpdateAvailable(currentVersion, foundVersion, CONTACT_WEBSITE)
-                        } else {
-                            UpdateCheckStatus.UpToDate(currentVersion, foundVersion)
-                        }
-                    }
-                } catch (_: Exception) {
-                    // try next candidate
-                } finally {
-                    conn?.disconnect()
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL(GITHUB_RELEASES_API).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 10_000
+                    readTimeout = 10_000
+                    instanceFollowRedirects = true
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "Gidor-Android/$currentVersion")
                 }
-            }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    val hint = if (code == 403 || code == 429) {
+                        "GitHub API rate limit reached. Try again shortly or open Releases on GitHub."
+                    } else {
+                        "Unable to check GitHub Releases (HTTP $code)."
+                    }
+                    return@withContext UpdateCheckStatus.Error(hint)
+                }
 
-            if (reachable) {
-                UpdateCheckStatus.UpToDate(currentVersion, currentVersion)
-            } else {
-                UpdateCheckStatus.Error("Unable to reach gidor.co. Check your connection and try again.")
+                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val arr = org.json.JSONArray(body)
+                val releases = buildList {
+                    for (i in 0 until arr.length()) {
+                        val obj = arr.optJSONObject(i) ?: continue
+                        if (obj.optBoolean("draft", false)) continue
+                        if (obj.optBoolean("prerelease", false)) continue
+                        val tag = obj.optString("tag_name").trim()
+                        val parsedVersion = extractSemver(tag).ifBlank {
+                            extractSemver(obj.optString("name"))
+                        }
+                        if (parsedVersion.isBlank()) continue
+                        val htmlUrl = obj.optString("html_url").trim()
+                            .takeIf { it.startsWith("https://") } ?: GITHUB_RELEASES_PAGE
+                        val assets = obj.optJSONArray("assets")
+                        var apkUrl: String? = null
+                        if (assets != null) {
+                            // Prefer release APK over unsigned/debug
+                            for (j in 0 until assets.length()) {
+                                val asset = assets.optJSONObject(j) ?: continue
+                                val assetName = asset.optString("name").lowercase()
+                                val dlUrl = asset.optString("browser_download_url").trim()
+                                if (assetName.endsWith(".apk") && dlUrl.startsWith("https://")) {
+                                    if (assetName.contains("release") && !assetName.contains("unsigned")) {
+                                        apkUrl = dlUrl
+                                        break
+                                    } else if (apkUrl == null && !assetName.contains("unsigned")) {
+                                        apkUrl = dlUrl
+                                    } else if (apkUrl == null) {
+                                        apkUrl = dlUrl
+                                    }
+                                }
+                            }
+                        }
+                        add(
+                            GithubReleaseInfo(
+                                tagName = tag.ifBlank { "v$parsedVersion" },
+                                version = parsedVersion,
+                                name = obj.optString("name").ifBlank { tag.ifBlank { "v$parsedVersion" } },
+                                changelog = obj.optString("body").trim().ifBlank { "No changelog provided." },
+                                publishedAt = obj.optString("published_at").take(10),
+                                htmlUrl = htmlUrl,
+                                apkDownloadUrl = apkUrl,
+                            )
+                        )
+                    }
+                }.sortedWith { a, b -> compareSemver(b.version, a.version) }
+
+                if (releases.isEmpty()) {
+                    return@withContext UpdateCheckStatus.UpToDate(currentVersion, currentVersion, emptyList())
+                }
+
+                val latest = releases.first()
+                val newer = releases.filter { compareSemver(it.version, currentVersion) > 0 }
+                if (newer.isNotEmpty()) {
+                    UpdateCheckStatus.UpdateAvailable(
+                        currentVersion = currentVersion,
+                        latestVersion = latest.version,
+                        url = latest.htmlUrl,
+                        latestRelease = latest,
+                        newerReleases = newer,
+                        recentReleases = releases,
+                    )
+                } else {
+                    UpdateCheckStatus.UpToDate(
+                        currentVersion = currentVersion,
+                        latestVersion = latest.version,
+                        recentReleases = releases,
+                    )
+                }
+            } catch (_: Exception) {
+                UpdateCheckStatus.Error("Unable to reach GitHub Releases. Check your connection and try again.")
+            } finally {
+                conn?.disconnect()
             }
         }
+
+    private fun extractSemver(raw: String): String {
+        val match = Regex("""(\d+\.\d+(?:\.\d+)?)""").find(raw)
+        return match?.groupValues?.getOrNull(1).orEmpty()
+    }
 
     internal fun compareSemver(a: String, b: String): Int {
         val pa = a.split(".").mapNotNull { it.toIntOrNull() }

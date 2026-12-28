@@ -2,7 +2,7 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Global default-deny safety net
+    // Global default-deny safety net (also blocks all direct client access to license_keys/** and checkout_orders/**)
     match /{document=**} {
       allow read, write: if false;
     }
@@ -32,7 +32,7 @@ service cloud.firestore {
              data.email is string && data.email.size() <= 200 &&
              data.displayName is string && data.displayName.size() <= 120 &&
              (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 600)) &&
-             data.planId in ['free', 'pro_3m', 'pro_12m'] &&
+             data.planId in ['free', 'pro_3m', 'pro_6m', 'pro_12m'] &&
              data.subscriptionStatus in ['inactive', 'active', 'expired'] &&
              data.deviceLimit is int && data.deviceLimit >= 0 && data.deviceLimit <= 10 &&
              (!('subscriptionExpiresAt' in data) || data.subscriptionExpiresAt == null || data.subscriptionExpiresAt is timestamp) &&
@@ -52,12 +52,13 @@ service cloud.firestore {
     function isValidOrder(data, userId) {
       return data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
              data.orderId is string && data.orderId.size() >= 3 && data.orderId.size() <= 128 &&
-             data.planId in ['pro_3m', 'pro_12m'] &&
+             data.planId in ['pro_3m', 'pro_6m', 'pro_12m'] &&
              data.priceAmount is number && (
                (data.planId == 'pro_3m' && data.priceAmount >= 0.99 && data.priceAmount <= 0.99) ||
-               (data.planId == 'pro_12m' && data.priceAmount >= 2.99 && data.priceAmount <= 2.99)
+               (data.planId == 'pro_6m' && data.priceAmount >= 1.99 && data.priceAmount <= 1.99) ||
+               (data.planId == 'pro_12m' && data.priceAmount >= 3.99 && data.priceAmount <= 3.99)
              ) &&
-             data.priceCurrency == 'usd' &&
+             data.priceCurrency == 'eur' &&
              data.payCurrency is string && data.payCurrency.size() >= 2 && data.payCurrency.size() <= 24 &&
              (!('payAmount' in data) || data.payAmount == null || (data.payAmount is number && data.payAmount >= 0)) &&
              (!('paymentId' in data) || data.paymentId == null || (data.paymentId is string && data.paymentId.size() <= 128)) &&
@@ -73,7 +74,7 @@ service cloud.firestore {
       allow get: if isOwner(userId) && isValidId(userId);
       allow list: if isOwner(userId);
 
-      // Clients may only initialize a free/inactive account; upgrades occur strictly via verified IPN server
+      // Clients may only initialize a free/inactive account; upgrades occur strictly via verified Worker IPN / license claim
       allow create: if isOwner(userId) &&
                        isValidId(userId) &&
                        incoming().keys().hasAll(['userId', 'email', 'displayName', 'planId', 'subscriptionStatus', 'deviceLimit', 'createdAt', 'updatedAt']) &&
@@ -83,7 +84,7 @@ service cloud.firestore {
                        incoming().deviceLimit == 0 &&
                        isValidUserAccount(incoming());
 
-      // Action: Profile update only (planId, subscriptionStatus, deviceLimit, subscriptionExpiresAt remain immutable to clients)
+      // Profile updates only (planId, subscriptionStatus, deviceLimit, subscriptionExpiresAt remain immutable to clients)
       allow update: if isOwner(userId) &&
                        isValidId(userId) &&
                        isValidUserAccount(incoming()) &&
@@ -96,7 +97,7 @@ service cloud.firestore {
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
-      // Registered devices (up to 10 devices per Pro subscription)
+      // Registered devices (up to 10 devices per Pro license/subscription)
       match /devices/{deviceId} {
         allow get: if isOwner(userId) && isValidId(deviceId);
         allow list: if isOwner(userId);
@@ -117,7 +118,7 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isValidId(deviceId);
       }
 
-      // Crypto payment orders (clients can create pending orders & read; cannot forge 'finished' status!)
+      // Crypto payment orders (clients can create pending EUR orders & read; cannot forge 'finished' status!)
       match /orders/{orderId} {
         allow get: if isOwner(userId) && isValidId(orderId);
         allow list: if isOwner(userId);
@@ -130,7 +131,6 @@ service cloud.firestore {
                          incoming().paymentStatus == 'waiting' &&
                          isValidOrder(incoming(), userId);
 
-        // Allow client to attach checkout metadata or cancel/expire — never mark 'finished' or 'confirmed'
         allow update: if isOwner(userId) &&
                          isValidId(orderId) &&
                          isValidOrder(incoming(), userId) &&

@@ -1,6 +1,6 @@
 ## Privacy Policy
-KOBAYASHI Ittoku built the Open SSTP Client app as an Open Source app. This SERVICE is provided by
-KOBAYASHI Ittoku at no cost and is intended for use as is. You are also highly encouraged to read
+Gidor is built on top of the open-source Open SSTP Client engine. This SERVICE is provided by
+Gidor (gidor.co) and is intended for use as is. You are also highly encouraged to read
 [this app's license](https://github.com/kittoku/Open-SSTP-Client/blob/main/LICENSE) as well as this policy.
 
 This page is used to inform visitors regarding my policies with the collection, use, and disclosure
